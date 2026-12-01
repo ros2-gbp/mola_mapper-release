@@ -1,0 +1,12 @@
+Source: ros-rolling-mola-mapper
+Section: misc
+Priority: optional
+Maintainer: "Jose-Luis Blanco-Claraco" <joseluisblancoc@gmail.com>
+Build-Depends: debhelper (>= 9.0.0), cmake, ros-rolling-ament-cmake, ros-rolling-ament-cmake-gtest, ros-rolling-ament-cmake-gtest <!nocheck>, ros-rolling-ament-cmake-xmllint, ros-rolling-ament-cmake-xmllint <!nocheck>, ros-rolling-ament-lint-auto <!nocheck>, ros-rolling-ament-lint-cmake <!nocheck>, ros-rolling-gtsam, ros-rolling-mola-common, ros-rolling-mola-georeferencing, ros-rolling-mola-gtsam-factors, ros-rolling-mola-kernel, ros-rolling-mola-sm-loop-closure (>= 1.5.0), ros-rolling-mola-test-datasets <!nocheck>, ros-rolling-mola-yaml, ros-rolling-mp2p-icp, ros-rolling-mrpt-maps, ros-rolling-mrpt-poses, ros-rolling-ros-environment, ros-rolling-rosbag2-storage-mcap <!nocheck>, ros-rolling-ros-workspace
+Homepage: https://docs.mola-slam.org/
+Standards-Version: 3.9.2
+
+Package: ros-rolling-mola-mapper
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-rolling-gtsam, ros-rolling-mola-common, ros-rolling-mola-georeferencing, ros-rolling-mola-gtsam-factors, ros-rolling-mola-input-rosbag1, ros-rolling-mola-input-rosbag2, ros-rolling-mola-kernel, ros-rolling-mola-launcher, ros-rolling-mola-lidar-odometry, ros-rolling-mola-sm-loop-closure (>= 1.5.0), ros-rolling-mola-state-estimation-smoother, ros-rolling-mola-viz, ros-rolling-mola-yaml, ros-rolling-mp2p-icp, ros-rolling-mrpt-maps, ros-rolling-mrpt-poses, ros-rolling-ros-workspace
+Description: Central SLAM package: online fusion of LIO/VIO/IMU/GNSS/wheels with loop closure and geo-referencing, based on MOLA and MRPT components

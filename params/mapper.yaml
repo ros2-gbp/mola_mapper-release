@@ -128,8 +128,15 @@ params:
     georef_min_gnss_factors: 3
     georef_max_sigma_yaw_deg: ${MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW|10.0}  # [deg]
 
+    # Gravity factors from the averaged accelerometer, only once loop closures or
+    # GNSS make the graph more than the odometry chain: each reading is biased
+    # (the vehicle acceleration, a constant mounting or accelerometer tilt of
+    # about 0.5 deg) and the biases are correlated along the path, so against
+    # the chain alone they tilt an accurate trajectory. With loops, their long
+    # baseline average corrects the slow tilt drift of the front end:
     use_imu_gravity: ${MOLA_MAPPER_USE_GRAVITY|true}
-    imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|3.0}
+    imu_gravity_require_loops: ${MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS|true}
+    imu_gravity_sigma_deg: ${MOLA_MAPPER_GRAVITY_SIGMA_DEG|10.0}
 
     loop_closure_robust_huber_k: ${MOLA_MAPPER_LC_HUBER_K|1.5}
     loop_closure_min_sigma_xyz: ${MOLA_MAPPER_LC_MIN_SIGMA_XYZ|0.05}  # [m]
@@ -159,9 +166,18 @@ params:
     max_xyz_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_XYZ_PER_M|0.10}
     max_ang_deg: 5.0         # [deg]
     max_ang_deg_per_m: 0.03  # [deg/m]
-    # Optional limit on the vertical part alone (stacked floors; 0: off):
-    max_z: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z|0}  # [m]
-    max_z_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M|0.008}  # [m/m]
+    # Limit on the vertical part alone: rejects matches between stacked floors
+    # with a similar layout, whose 3D error the limits above still tolerate
+    # (0: off):
+    max_z: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z|1.0}  # [m]
+    # Room for the vertical drift of a degenerate front end (1.3 % measured on
+    # water); stacked floors are 3 m apart over a few tens of meters:
+    max_z_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M|0.02}  # [m/m]
+    # Limit on the tilt alone (roll and pitch of the loop end against the
+    # odometry, which drifts slowly there): rejects registrations that would
+    # tilt the map by degrees (0: off):
+    max_tilt_deg: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT|1.0}  # [deg]
+    max_tilt_deg_per_m: ${MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M|0.005}  # [deg/m]
   # Reject loops inconsistent with most of their neighbor loops (cycles closed
   # through the odometry between their ends), e.g. a place matched to the wrong
   # one in a repetitive scene. Decided again for the whole neighborhood as new
@@ -172,7 +188,15 @@ params:
     max_xyz: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ|1.0}  # [m]
     max_xyz_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ_PER_M|0.04}  # [m/m] of odometry path in the cycle
     max_ang_deg: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG|3.0}  # [deg]
-    max_ang_deg_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M|0.03}  # [deg/m]
+    # Two correct loops close a cycle with about the error of their edges, which
+    # hardly grows with the odometry between them; a faster growing limit lets
+    # far loops outvote the near ones that see an error:
+    max_ang_deg_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M|0.01}  # [deg/m]
+    # Vertical cycle error, 0: off. Also compares loops up to vertical_neighborhood
+    # apart, where only a vertical disagreement counts (one floor off):
+    max_z: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_Z|1.0}  # [m]
+    max_z_per_m: ${MOLA_MAPPER_LC_CONSISTENCY_MAX_Z_PER_M|0.01}  # [m/m] of odometry path in the cycle
+    vertical_neighborhood: 100.0  # [m] along the odometry path, at both ends
     min_inconsistent: 2
 
   # Outputs, written at the end (empty: not written):

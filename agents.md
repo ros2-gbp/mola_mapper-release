@@ -134,7 +134,10 @@ Keys `P(i)` (keyframe poses in `{map}`), `T(0)` (T_enu_to_map). Factors:
   without touching the horizontal fit; readings
   reporting an RTK-grade sigma (`gnss_rtk_*`) get their own floor and a Huber kernel, and
   soften the chain edges near them (`edge_near_rtk()`), so the fixes win where LIO slips;
-- gravity: `mola_georeferencing::add_imu_gravity_factors`;
+- gravity: `mola_georeferencing::add_imu_gravity_factors`, 10 deg each, only once the graph
+  has loop or GNSS factors (`imu_gravity_require_loops`): the 1 s accelerometer means are biased
+  per keyframe (vehicle acceleration, a constant mounting or accelerometer tilt) and correlated,
+  so against the odometry chain alone they tilt an accurate LIO trajectory;
 - gyro: `BetweenFactor<Pose3>` with free translation (sigma 1e3 m);
 - wheel odometry (if attached; `use_wheel_odometry`): forward and lateral translation of the
   increment in the frame of the first keyframe (`ExpressionFactor<Point3>`, vertical free),
@@ -158,11 +161,13 @@ and a `T(0)` azimuth sigma below `georef_max_sigma_yaw_deg`.
 - Loop closure thread: `mola_sm_loop_closure` `analyze()` (detection only) over the keyframe
   map, incremental scans plus a full one every `loop_closure_full_scan_every_n`; new edges
   merged in order, except those contradicting the odometry chain between their keyframes
-  (`check_loop_against_odometry()`: floor + fraction of the distance traveled, optionally a
-  tighter vertical one against stacked floors; only within one
+  (`check_loop_against_odometry()`: floor + fraction of the distance traveled, and tighter
+  vertical (stacked floors) and tilt (wrong registrations) ones, both on by default; only within one
   source frame, so a front end that restarts must use a new `source_frame_id`), then those
   inconsistent with most of their neighbor loops (`LoopConsistencyGate`: cycles of two loops and
-  the odometry between their ends; each group of neighbor loops is decided again from scratch
+  the odometry between their ends; unweighted votes, so the limits grow with the cycle path only
+  as fast as the odometry drifts (angle 0.01 deg/m), or far loops outvote near ones; a tighter vertical limit that also reaches loops up to
+  `vertical_neighborhood` apart, where only a vertical disagreement counts; each group of neighbor loops is decided again from scratch
   when a loop joins it, off `state_mtx_`, so loops can be dropped and accepted again; `loops_`
   is the accepted ones). Proposed and odometry-rejected pairs (`loop_pairs_`,
   `rejected_loop_pairs_`) are excluded from later scans (exact
@@ -230,21 +235,21 @@ and a `T(0)` azimuth sigma below `georef_max_sigma_yaw_deg`.
 heading errors, RTK fixes vs a slipping front end and which edges they soften, a false RTK
 height), test-gyro-integration, test-mapper-ingestion (GNSS/gravity/gyro attachment,
 outputs), test-loop-odometry-check, test-loop-consistency, test-lc-wait-idle,
+test-loop-edge-accuracy (loop edges of the production LC pipeline against the true poses),
 test-graph-visualization (GUI scene, no visualizer needed), test-keyframe-map-visualization,
 test-camera-director.
 
 ## Compatibility gates
 
-Last checked 2026-11-30, against the binary sync of humble, jazzy, kilted (active until its EOL is
-announced) and lyrical, and rosdistro for rolling (no synced binaries for its platform yet).
+Last checked 2026-12-11, against the binary sync of humble, jazzy and lyrical (kilted is EOL), and
+rosdistro for rolling (no synced binaries for its platform yet).
 MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versions are dead code.
 
 | Gate | Used in | Provided by | First version | Added | In all active distros |
 |---|---|---|---|---|---|
-| `__has_include(<mola_kernel/interfaces/ImuBiasSource.h>)` (`MOLA_MAPPER_HAS_IMU_BIAS_SOURCE`) | `module/src/Mapper.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
-| `__has_include(<mola_kernel/interfaces/LocalMapCorrectionSource.h>)` (`MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS`) | `Mapper.{h,cpp}`, `test-local-map-corrections.cpp`, `test-loop-consistency.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0), lyrical (3.3.0) |
-| `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0), kilted (3.5.0), lyrical (3.3.0) |
-| `MRPT_VERSION >= 0x030602` | `module/src/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
-| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
-| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | mola 3.7.0 (unreleased) | 2026-11-30 | no |
-| `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | mp2p_icp 3.3.0 (unreleased) | 2026-11-30 | no |
+| `__has_include(<mola_kernel/interfaces/ImuBiasSource.h>)` (`MOLA_MAPPER_HAS_IMU_BIAS_SOURCE`) | `module/src/Mapper.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0) |
+| `__has_include(<mola_kernel/interfaces/LocalMapCorrectionSource.h>)` (`MOLA_MAPPER_HAS_LOCAL_MAP_CORRECTIONS`) | `Mapper.{h,cpp}`, `test-local-map-corrections.cpp`, `test-loop-consistency.cpp` | mola_kernel | 3.5.0 | 2026-11-04 | no: jazzy (3.4.0) |
+| `MOLA_KERNEL_VIZ_HAS_CAMERA_ORIENTATION` | `Mapper_GUI.cpp` | mola_kernel | 3.6.0 | 2026-11-17 | no: jazzy (3.4.0) |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_SNAPSHOT` | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | 3.7.0 | 2026-11-30 | no: humble (3.6.0), jazzy (3.4.0) |
+| `MOLA_KERNEL_SHARED_KEYFRAME_MAP_HAS_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mola_kernel | 3.7.0 | 2026-11-30 | no: humble (3.6.0), jazzy (3.4.0) |
+| `__has_include(<mp2p_icp/keyframe_metadata.h>)`, `MP2P_ICP_HAS_KEYFRAME_METADATA` (in `MOLA_MAPPER_HAS_KEYFRAME_METADATA`) | `Mapper.{h,cpp}`, `test-mapper-ingestion.cpp` | mp2p_icp | 3.3.0 | 2026-11-30 | no: humble (3.2.1), jazzy (3.1.0) |

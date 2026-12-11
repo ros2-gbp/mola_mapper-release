@@ -328,7 +328,8 @@ with an environment variable (shown in parentheses below).
         georef_max_sigma_yaw_deg: 10.0  # [deg] (MOLA_MAPPER_GEOREF_MAX_SIGMA_YAW)
 
         use_imu_gravity: true           # (MOLA_MAPPER_USE_GRAVITY)
-        imu_gravity_sigma_deg: 3.0      # (MOLA_MAPPER_GRAVITY_SIGMA_DEG)
+        imu_gravity_require_loops: true # only with loops or GNSS (MOLA_MAPPER_GRAVITY_REQUIRE_LOOPS)
+        imu_gravity_sigma_deg: 10.0     # (MOLA_MAPPER_GRAVITY_SIGMA_DEG)
 
         loop_closure_robust_huber_k: 1.5      # (MOLA_MAPPER_LC_HUBER_K)
         loop_closure_min_sigma_xyz: 0.05      # [m] (MOLA_MAPPER_LC_MIN_SIGMA_XYZ)
@@ -360,15 +361,20 @@ with an environment variable (shown in parentheses below).
         max_xyz_per_m: 0.10              # (MOLA_MAPPER_LC_ODOMETRY_MAX_XYZ_PER_M)
         max_ang_deg: 5.0                 # [deg]
         max_ang_deg_per_m: 0.03          # [deg/m]
-        max_z: 0                         # [m] vertical limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_Z)
-        max_z_per_m: 0.008               # [m/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M)
+        max_z: 1.0                       # [m] vertical limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_Z)
+        max_z_per_m: 0.02                # [m/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_Z_PER_M)
+        max_tilt_deg: 1.0                # [deg] tilt limit, 0: off (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT)
+        max_tilt_deg_per_m: 0.005        # [deg/m] (MOLA_MAPPER_LC_ODOMETRY_MAX_TILT_PER_M)
       loop_closure_consistency_check: true  # (MOLA_MAPPER_LC_CONSISTENCY_CHECK)
       loop_closure_consistency:
         neighborhood: 50.0               # [m] along the odometry path, at both ends
         max_xyz: 1.0                     # [m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ)
         max_xyz_per_m: 0.04              # [m/m] of odometry path in the cycle (MOLA_MAPPER_LC_CONSISTENCY_MAX_XYZ_PER_M)
         max_ang_deg: 3.0                 # [deg] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG)
-        max_ang_deg_per_m: 0.03          # [deg/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M)
+        max_ang_deg_per_m: 0.01          # [deg/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_ANG_PER_M)
+        max_z: 1.0                       # [m] vertical cycle error, 0: off (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z)
+        max_z_per_m: 0.01                # [m/m] (MOLA_MAPPER_LC_CONSISTENCY_MAX_Z_PER_M)
+        vertical_neighborhood: 100.0     # [m] vertical comparisons only, at both ends
         min_inconsistent: 2
 
    The detector is the ``mola_sm_loop_closure`` frame-to-frame engine, used only
@@ -385,17 +391,30 @@ with an environment variable (shown in parentheses below).
    the keyframe poses: absolute with LiDAR-inertial odometry; with LiDAR-only
    odometry (e.g. KITTI) the estimated ones work too.
 
+   The ICP is point-to-point, with a pairing threshold that decays
+   geometrically from ``LC_ICP_INITIAL_SIGMA`` (5 m) to ``LC_ICP_FINAL_SIGMA``
+   (0.3 m) over ``LC_ICP_ANNEAL_ITERATIONS`` (20) and stays there until
+   ``LC_ICP_MAX_ITERATIONS`` (30). It does not stop early on small steps: at a
+   wide threshold the steps vanish long before the pose is refined, and loop
+   edges solved there are several times less accurate than LiDAR-inertial
+   odometry, so they degrade an accurate trajectory instead of correcting it.
+
    Each detected loop between keyframes of the same front end chain is compared
    with the odometry between them: if they disagree by more than a floor plus a
    fraction of the distance traveled (``loop_closure_odometry_limits``), the loop
    is a false match (e.g. repetitive geometry) and is rejected. Over a short
    distance the odometry drift is small, so this mostly removes short range false
    loops and loops matched facing the wrong way.
-   Optionally (``max_z`` > 0), a tighter limit applies to the vertical error alone
-   (z of the odometry frame), which rejects matches between stacked floors. Its
-   per meter allowance must stay below the floor height over the loop length, but
-   above the vertical drift of the odometry, so it depends on the scene and the
-   front end.
+   A tighter limit applies to the vertical error alone (z of the odometry frame,
+   ``max_z``, 1 m plus 2 cm per meter), which rejects matches between stacked
+   floors with a similar layout. Its per meter allowance must stay below the floor
+   height over the loop length, but above the vertical drift of the odometry.
+   Another one applies to the tilt alone (``max_tilt_deg``, 1 deg plus 0.005 deg
+   per meter): the angle between the vertical of the loop end as the odometry has
+   it and as the loop predicts it. The roll and pitch of LiDAR odometry drift
+   slowly, so a loop that would tilt the map by degrees over a short path is a
+   wrong registration, even when its translation looks right. Set either to 0 to
+   disable it.
 
    Over a long loop the odometry drift allows almost anything, so loops are also
    checked against each other: two loops whose ends are near each other (along
@@ -414,9 +433,25 @@ with an environment variable (shown in parentheses below).
    that agree with each other, the wrong ones win until more correct loops
    arrive. Of three visits to a place, loops pass1-pass3 and pass2-pass3 are
    never compared (their first keyframes are far apart along the path). Votes
-   are not weighted by distance: since the tolerance grows with the path in the
-   cycle, a loop matched a few meters off can look consistent with correct loops
-   far enough away (4.5 m off, with loops over ~45 m away at 4 %).
+   are not weighted by distance, so the limits only grow with the path in the
+   cycle as fast as the odometry drifts: the cycle of two correct loops closes
+   with about the error of their two edges, nearly independent of the path
+   between them, and a faster growing limit makes far comparisons blind to an
+   error that near ones see. The angle limit grows 0.01 deg/m: at 0.03 deg/m, a
+   loop 4 deg off in heading, inconsistent with its two nearest neighbors, was
+   consistent with two loops 30-50 m of cycle path away, and that tie kept it.
+   Front ends drift more in translation, so a loop matched a few meters off can
+   still look consistent with correct loops far enough away (4.5 m off, with
+   loops over ~45 m of cycle path away at 4 %).
+
+   The vertical part of the cycle error has its own, tighter limit (``max_z``,
+   ``max_z_per_m``): a gravity aligned front end drifts slowest in height. It
+   also compares loops up to ``vertical_neighborhood`` apart, too far for the
+   full cycle, and there only a disagreement counts as a vote (agreement does
+   not outvote the near loops). This catches a place matched to the same place
+   one floor up or down over a long loop, whose vertical error is within the
+   odometry check's allowance for that distance but not for the short odometry
+   segments between its ends and those of the other loops.
 
    Note that the default of
    ``loop_closure_enabled`` in the C++ ``Parameters`` struct is ``false``; the

@@ -1,0 +1,12 @@
+Source: ros-humble-mola-mapper
+Section: misc
+Priority: optional
+Maintainer: "Jose-Luis Blanco-Claraco" <joseluisblancoc@gmail.com>
+Build-Depends: debhelper (>= 9.0.0), cmake, ros-humble-ament-cmake, ros-humble-ament-cmake-gtest, ros-humble-ament-cmake-gtest <!nocheck>, ros-humble-ament-cmake-xmllint, ros-humble-ament-cmake-xmllint <!nocheck>, ros-humble-ament-lint-auto <!nocheck>, ros-humble-ament-lint-cmake <!nocheck>, ros-humble-gtsam, ros-humble-mola-common, ros-humble-mola-georeferencing, ros-humble-mola-gtsam-factors, ros-humble-mola-kernel, ros-humble-mola-sm-loop-closure (>= 1.5.0), ros-humble-mola-test-datasets <!nocheck>, ros-humble-mola-yaml, ros-humble-mp2p-icp, ros-humble-mrpt-maps, ros-humble-mrpt-poses (>= 3.6.2), ros-humble-ros-environment, ros-humble-rosbag2-storage-mcap <!nocheck>, ros-humble-ros-workspace
+Homepage: https://docs.mola-slam.org/
+Standards-Version: 3.9.2
+
+Package: ros-humble-mola-mapper
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-humble-gtsam, ros-humble-mola-common, ros-humble-mola-georeferencing, ros-humble-mola-gtsam-factors, ros-humble-mola-input-rosbag1, ros-humble-mola-input-rosbag2, ros-humble-mola-kernel, ros-humble-mola-launcher, ros-humble-mola-lidar-odometry, ros-humble-mola-sm-loop-closure (>= 1.5.0), ros-humble-mola-state-estimation-smoother, ros-humble-mola-viz, ros-humble-mola-yaml, ros-humble-mp2p-icp, ros-humble-mrpt-maps, ros-humble-mrpt-poses (>= 3.6.2), ros-humble-ros-workspace
+Description: Central SLAM package: online fusion of LIO/VIO/IMU/GNSS/wheels with loop closure and geo-referencing, based on MOLA and MRPT components

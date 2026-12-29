@@ -58,7 +58,12 @@ void Mapper::start_loop_closure_thread()
     }
   }
   engine->setMinLoggingLevel(verbosity);
-  engine->initialize(mola::load_yaml_file(params_.loop_closure_pipeline_file));
+  auto lcCfg = mola::load_yaml_file(params_.loop_closure_pipeline_file);
+  if (params_.data_time_schedule && lcCfg.has("params")) {
+    // Reproducible scans: one thread inside each candidate registration.
+    lcCfg["params"]["deterministic"] = true;
+  }
+  engine->initialize(lcCfg);
   lc_engine_ = engine;
 
   if (!params_.enable_loop_closure_thread) {
@@ -222,9 +227,9 @@ std::size_t Mapper::merge_loop_edges(const std::vector<mola::ProposedLoopEdge> &
           if (rejected_loop_pairs_.insert(key).second) {
             MRPT_LOG_INFO_FMT(
               "Loop %zu-%zu rejected: %.2f m (%.2f m vertical) / %.1f deg (%.1f deg tilt) off the "
-              "odometry over %.1f m",
+              "odometry over %.1f m (at most %.1f m away)",
               key.first, key.second, c->xyz_error, c->z_error, c->ang_error_deg, c->tilt_error_deg,
-              c->distance_traveled);
+              c->distance_traveled, c->extent);
             rejected++;
           }
           continue;

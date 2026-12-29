@@ -52,6 +52,7 @@ set(LIB_SOURCES
 )
 set(LIB_PUBLIC_HEADERS
   module/include/mola_mapper/CameraDirector.h
+  module/include/mola_mapper/DataTimeSchedule.h
   module/include/mola_mapper/GlobalGraph.h
   module/include/mola_mapper/GlobalGraphIO.h
   module/include/mola_mapper/GraphVisualization.h
@@ -79,6 +80,7 @@ mola_add_library(
     mola::mola_sm_loop_closure
     mola::mp2p_icp_filters
   CMAKE_DEPENDENCIES
+    GTSAM
     mola_kernel
     mola_yaml
     mrpt_maps

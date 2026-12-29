@@ -1,0 +1,12 @@
+Source: ros-lyrical-mola-mapper
+Section: misc
+Priority: optional
+Maintainer: "Jose-Luis Blanco-Claraco" <joseluisblancoc@gmail.com>
+Build-Depends: debhelper (>= 9.0.0), cmake, ros-lyrical-ament-cmake, ros-lyrical-ament-cmake-gtest, ros-lyrical-ament-cmake-gtest <!nocheck>, ros-lyrical-ament-cmake-xmllint, ros-lyrical-ament-cmake-xmllint <!nocheck>, ros-lyrical-ament-lint-auto <!nocheck>, ros-lyrical-ament-lint-cmake <!nocheck>, ros-lyrical-gtsam, ros-lyrical-mola-common, ros-lyrical-mola-georeferencing, ros-lyrical-mola-gtsam-factors, ros-lyrical-mola-kernel, ros-lyrical-mola-sm-loop-closure (>= 1.5.0), ros-lyrical-mola-test-datasets <!nocheck>, ros-lyrical-mola-yaml, ros-lyrical-mp2p-icp, ros-lyrical-mrpt-maps, ros-lyrical-mrpt-poses (>= 3.6.2), ros-lyrical-ros-environment, ros-lyrical-rosbag2-storage-mcap <!nocheck>, ros-lyrical-ros-workspace
+Homepage: https://docs.mola-slam.org/
+Standards-Version: 3.9.2
+
+Package: ros-lyrical-mola-mapper
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ros-lyrical-gtsam, ros-lyrical-mola-common, ros-lyrical-mola-georeferencing, ros-lyrical-mola-gtsam-factors, ros-lyrical-mola-input-rosbag1, ros-lyrical-mola-input-rosbag2, ros-lyrical-mola-kernel, ros-lyrical-mola-launcher, ros-lyrical-mola-lidar-odometry, ros-lyrical-mola-sm-loop-closure (>= 1.5.0), ros-lyrical-mola-state-estimation-smoother, ros-lyrical-mola-viz, ros-lyrical-mola-yaml, ros-lyrical-mp2p-icp, ros-lyrical-mrpt-maps, ros-lyrical-mrpt-poses (>= 3.6.2), ros-lyrical-ros-workspace
+Description: Central SLAM package: online fusion of LIO/VIO/IMU/GNSS/wheels with loop closure and geo-referencing, based on MOLA and MRPT components
